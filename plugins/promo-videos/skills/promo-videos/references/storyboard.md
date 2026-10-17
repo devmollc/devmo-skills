@@ -15,7 +15,7 @@
   - `pan` across wide screens
   - `tilt-2.5d` (subtle perspective + shadow) for hero shots
   - `none` for dense UI
-- **Transitions:** use one consistent style per video, either `cut`, `crossfade`, `slide`, or `zoom-through`. A cut on a beat beats a fancy transition.
+- **Transitions:** one consistent style per video. A cut on a beat beats a fancy transition. Anything other than `cut` is a real overlap between two scenes; see [`components.md`](components.md) for how it's timed and built.
 - **On-screen text:** ≤7 words per card. Keep it inside the safe area (5% margin, or 10% top and bottom for 9:16).
 - **Highlight** the exact UI element when the VO names it. That's what word timestamps are for. Set `emphasis` to the trigger word.
 
@@ -23,7 +23,7 @@
 
 ```jsonc
 {
-  "type": "teaser | promo | overview | tutorial",
+  "type": "teaser | promo | overview | tutorial | feature-announcement | changelog | cli-demo | oss-showcase | testimonials | metrics-recap | pricing | logo-bumper",
   "product": { "name": "Acme", "url": "https://acme.com", "cta": "Start free at acme.com", "version": "2026.10" },
   "width": 1920, "height": 1080, "fps": 30,
   "voice": { "voiceId": "JBFqnCBsd6RMkjVDRZzb", "modelId": "eleven_multilingual_v2" },
@@ -36,16 +36,18 @@
       "scenes": [
         {
           "id": "hook",
-          "purpose": "hook",       // hook | problem | solution | feature | proof | step | recap | cta | intro | outro
+          "purpose": "hook",       // the beat name from the type's guideline file (hook, problem, kicker, stat, quote, cta, …)
           "vo": "Still digging through ten tabs to find one file?",
           "onScreenText": "10 tabs. 1 file.",
           "assets": ["assets/tabs-chaos.png"],
           "camera": "zoom-in",
-          "transition": "cut",
+          "transition": "cut",      // INTO this scene: cut | fade | slide | wipe | <remocn transition, e.g. whip-pan>
+          "transitionFrames": 0,    // overlap with the previous scene; default 15 for non-cut. Use the remocn index Length.
+          "component": null,        // optional remocn component(s) for this scene, e.g. "terminal-simulator"
           "emphasis": ["ten"],    // words whose startMs triggers a visual beat
           "chapter": null,        // overview/tutorial: chapter title starting at this scene (YouTube chapters)
           "step": null,           // tutorial: step number shown on screen ("Step 2 of 5")
-          "minSec": 2             // floor; actual = max(minSec, VO + 0.5s)
+          "minSec": 2             // floor; actual = max(minSec, in-transition + VO + 0.5s + out-transition)
         }
       ]
     }
@@ -54,13 +56,14 @@
 ```
 
 - Asset paths are relative to the Remotion `public/` folder, so use them with `staticFile()`.
-- A scene with no `vo` is music-only and lasts exactly `minSec`.
+- A scene with no `vo` is music-only and lasts `minSec`, or longer if its transitions need the room.
+- A transition belongs to the scene it leads **into**. The first scene's transition is ignored.
 - Keep the `id`s stable. `tts.mjs` caches VO per scene id and text.
 
 ## storyboard.md (for review)
 
-| # | Purpose | VO | On-screen | Visual / camera | Sec |
-|---|---|---|---|---|---|
-| 1 | hook | Still digging through ten tabs…? | 10 tabs. 1 file. | tabs-chaos.png, zoom-in | 2.5 |
+| # | Purpose | VO | On-screen | Visual / camera | Transition in | Sec |
+|---|---|---|---|---|---|---|
+| 1 | hook | Still digging through ten tabs…? | 10 tabs. 1 file. | tabs-chaos.png, zoom-in | — | 2.5 |
 
 Put the total word count and estimated runtime under the table.

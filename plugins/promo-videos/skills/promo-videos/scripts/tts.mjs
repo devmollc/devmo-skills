@@ -4,6 +4,11 @@
 //   node tts.mjs --selftest
 // Writes <project>/public/vo/<video>/<scene>.mp3 and <project>/src/timing.json.
 // Re-runs skip scenes whose text/voice hash is unchanged.
+//
+// Transitions: a scene's `transitionFrames` is the overlap with the PREVIOUS scene
+// (TransitionSeries semantics). Each scene's VO starts after its incoming transition
+// ends and finishes PAD_SEC before its outgoing one starts, so no voice plays under a
+// transition and captions stay absolute in the final, overlapped timeline.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -13,6 +18,27 @@ const PAD_SEC = 0.5; // breathing room after each scene's VO
 
 // ElevenLabs character alignment -> @remotion/captions Caption[] (ms, offset by scene start).
 // Non-first words carry a leading space, matching @remotion/captions' whitespace convention.
+// Default overlap when a scene names a transition but no `transitionFrames`.
+const DEFAULT_TRANSITION_FRAMES = 15;
+export const transitionFrames = (scene) =>
+  !scene?.transition || scene.transition === "cut" ? 0 : scene.transitionFrames ?? DEFAULT_TRANSITION_FRAMES;
+
+// Lay out scenes on the overlapped timeline. Input per scene: voFrames, minFrames, padFrames.
+// Returns { from, voFrom, durationInFrames } per scene, plus the video's total frames.
+export function layout(scenes) {
+  let end = 0;
+  const out = scenes.map((s, i) => {
+    const tin = i ? transitionFrames(s) : 0;
+    const tout = transitionFrames(scenes[i + 1]);
+    const from = end - tin;
+    const body = s.voFrames ? s.voFrames + s.padFrames : 0;
+    const durationInFrames = Math.max(s.minFrames, tin + body + tout);
+    end = from + durationInFrames;
+    return { from, voFrom: from + tin, durationInFrames };
+  });
+  return { scenes: out, durationInFrames: end };
+}
+
 export function charsToCaptions({ characters, character_start_times_seconds: s, character_end_times_seconds: e }, offsetMs = 0) {
   const out = [];
   let cur = null;
@@ -52,19 +78,17 @@ async function main([sbPath, projectDir]) {
   for (const video of sb.videos) {
     const dir = join(projectDir, "public", "vo", video.id);
     mkdirSync(dir, { recursive: true });
-    let fromMs = 0;
-    const scenes = [];
+    const raw = [];
     for (const [i, scene] of video.scenes.entries()) {
       const vo = scene.vo?.trim();
-      const minMs = (scene.minSec ?? 2) * 1000;
-      let captions = [], audio = null, voMs = 0;
+      let rel = [], audio = null, voMs = 0; // rel: captions relative to VO start
       const hash = vo ? createHash("sha1").update([voiceId, modelId, vo].join("|")).digest("hex").slice(0, 12) : null;
       if (vo) {
         audio = `vo/${video.id}/${scene.id}.mp3`;
         const old = prev.videos?.[video.id]?.scenes?.find((s) => s.id === scene.id);
-        let rel; // scene-relative captions
         if (old?.hash === hash && existsSync(join(projectDir, "public", audio))) {
-          rel = old.captions.map((c) => ({ ...c, startMs: c.startMs - old.fromMs, endMs: c.endMs - old.fromMs, timestampMs: c.timestampMs - old.fromMs }));
+          const base = old.voFromMs ?? old.fromMs;
+          rel = old.captions.map((c) => ({ ...c, startMs: c.startMs - base, endMs: c.endMs - base, timestampMs: c.timestampMs - base }));
           voMs = old.voMs;
           console.log(`= ${video.id}/${scene.id} (unchanged)`);
         } else {
@@ -74,14 +98,17 @@ async function main([sbPath, projectDir]) {
           voMs = Math.round(r.alignment.character_end_times_seconds.at(-1) * 1000);
           console.log(`+ ${video.id}/${scene.id} ${(voMs / 1000).toFixed(2)}s`);
         }
-        captions = rel.map((c) => ({ ...c, startMs: c.startMs + fromMs, endMs: c.endMs + fromMs, timestampMs: c.timestampMs + fromMs }));
       }
-      const durMs = Math.max(minMs, voMs + (vo ? PAD_SEC * 1000 : 0));
-      const durationInFrames = Math.ceil((durMs / 1000) * fps);
-      scenes.push({ id: scene.id, hash, audio, voMs, fromMs, from: Math.round((fromMs / 1000) * fps), durationInFrames, captions });
-      fromMs += (durationInFrames / fps) * 1000;
+      raw.push({ ...scene, hash, audio, voMs, rel, voFrames: Math.ceil((voMs / 1000) * fps), padFrames: Math.ceil(PAD_SEC * fps), minFrames: Math.ceil((scene.minSec ?? 2) * fps) });
     }
-    const durationInFrames = scenes.reduce((n, s) => n + s.durationInFrames, 0);
+    const laid = layout(raw);
+    const scenes = raw.map((r, i) => {
+      const { from, voFrom, durationInFrames } = laid.scenes[i];
+      const fromMs = Math.round((from / fps) * 1000), voFromMs = Math.round((voFrom / fps) * 1000);
+      const captions = r.rel.map((c) => ({ ...c, startMs: c.startMs + voFromMs, endMs: c.endMs + voFromMs, timestampMs: c.timestampMs + voFromMs }));
+      return { id: r.id, hash: r.hash, audio: r.audio, voMs: r.voMs, transition: i ? r.transition ?? "cut" : "cut", transitionFrames: i ? transitionFrames(r) : 0, fromMs, from, voFromMs, voFrom, durationInFrames, captions };
+    });
+    const durationInFrames = laid.durationInFrames;
     timing.videos[video.id] = { title: video.title, durationInFrames, seconds: +(durationInFrames / fps).toFixed(2), scenes };
     console.log(`${video.id}: ${timing.videos[video.id].seconds}s total`);
   }
@@ -102,6 +129,16 @@ function selftest() {
   assert.equal(c[1].startMs, 1300);
   assert.equal(c[1].endMs, 1600);
   assert.equal(c[1].timestampMs, 1450);
+  // cuts: back to back, VO at scene start
+  const cut = layout([{ voFrames: 60, padFrames: 15, minFrames: 60 }, { voFrames: 30, padFrames: 15, minFrames: 60 }]);
+  assert.deepEqual(cut.scenes.map((s) => [s.from, s.voFrom, s.durationInFrames]), [[0, 0, 75], [75, 75, 60]]);
+  assert.equal(cut.durationInFrames, 135);
+  // 20f transition into scene 2: scene 1 grows by 20 (outgoing), scene 2 starts 20 early, VO waits it out
+  const tr = layout([{ voFrames: 60, padFrames: 15, minFrames: 60 }, { transition: "whip-pan", transitionFrames: 20, voFrames: 30, padFrames: 15, minFrames: 60 }]);
+  assert.deepEqual(tr.scenes.map((s) => [s.from, s.voFrom, s.durationInFrames]), [[0, 0, 95], [75, 95, 65]]);
+  assert.equal(tr.durationInFrames, 140);
+  assert.ok(tr.scenes[0].voFrom + 60 + 15 <= tr.scenes[1].from, "VO 1 + pad ends before transition starts");
+  assert.equal(transitionFrames({ transition: "fade" }), 15);
   console.log("selftest ok");
 }
 

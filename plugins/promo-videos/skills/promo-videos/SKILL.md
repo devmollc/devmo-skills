@@ -1,9 +1,9 @@
 ---
 name: promo-videos
-description: "Produce product marketing and education videos end to end from the terminal: teaser (5-10s), promo (15-45s hook/problem/solution), overview (60-300s feature tour), or a tutorial series (multiple 60-600s episodes). Storyboard-first workflow with approval gates, assets captured from a website or supplied by the user, ElevenLabs voiceover with word-level timestamps for caption/animation sync, background music from ElevenLabs Music or GarageBand Apple Loops, rendered with Remotion to MP4. Triggers: 'promo video', 'teaser video', 'product video', 'launch video', 'overview video', 'tutorial videos', 'explainer', 'demo video', 'video from screenshots', 'voiceover video', 'Remotion promo'."
+description: "Produce product marketing and education videos end to end from the terminal: teaser (5-10s), promo (15-45s hook/problem/solution), overview (60-300s feature tour), tutorial series (multiple 60-600s episodes), plus feature announcement, changelog, CLI/dev-tool demo, OSS showcase, testimonial reel, metrics/year-in-review recap, pricing reveal, and logo bumper. Storyboard-first workflow with approval gates, assets captured from a website or supplied by the user, ElevenLabs voiceover with word-level timestamps for caption/animation sync, background music from ElevenLabs Music or GarageBand Apple Loops, rendered with Remotion to MP4, optionally using remocn components and transitions kept in sync with the voiceover. Triggers: 'promo video', 'teaser video', 'product video', 'launch video', 'overview video', 'tutorial videos', 'explainer', 'demo video', 'video from screenshots', 'voiceover video', 'Remotion promo', 'changelog video', 'feature announcement', 'CLI demo video', 'year in review video', 'testimonial video', 'pricing video', 'logo bumper', 'remocn'."
 license: Proprietary
 metadata:
-  version: 1.0.0
+  version: 1.1.0
   composes_with:
     - remotion-best-practices
     - remotion-captions
@@ -34,7 +34,7 @@ node --version; ffmpeg -version | head -1; [ -n "$ELEVENLABS_API_KEY" ] && echo 
 
 Use AskUserQuestion. Ask everything in one call where possible:
 
-1. **Type**: Teaser / Promo / Overview / Tutorial series (see [`references/video-types.md`](references/video-types.md) for the comparison and the "which type?" table).
+1. **Type**: Teaser / Promo / Overview / Tutorial series, or one of the focused types: Feature announcement, Changelog, CLI demo, OSS showcase, Testimonial reel, Metrics recap, Pricing reveal, Logo bumper. See [`references/video-types.md`](references/video-types.md) for the comparison and the "which type?" table. AskUserQuestion allows 4 options, so offer the 3 likeliest from the request plus Other.
 2. **Product**: name, URL, and the one-line value proposition.
 3. **Audience and CTA**: who it's for, and what they should do afterwards (URL, "start free trial").
 4. **Format**: 16:9 1920×1080 (default), 9:16 1080×1920 (Reels/Shorts/TikTok), or 1:1 1080×1080. Use 30 fps unless asked otherwise.
@@ -54,7 +54,7 @@ Add `"resolveJsonModule": true` to its `tsconfig.json` `compilerOptions`, so `sr
 
 **Before drafting, read the best-practice guidelines:**
 - [`references/guidelines/common.md`](references/guidelines/common.md), which applies to every type.
-- The chosen type's file: [`teaser.md`](references/guidelines/teaser.md), [`promo.md`](references/guidelines/promo.md), [`overview.md`](references/guidelines/overview.md), or [`tutorial.md`](references/guidelines/tutorial.md).
+- The chosen type's file: `references/guidelines/<type>.md`, with the type named as in `storyboard.json` `type` (`teaser`, `promo`, `overview`, `tutorial`, `feature-announcement`, `changelog`, `cli-demo`, `oss-showcase`, `testimonials`, `metrics-recap`, `pricing`, `logo-bumper`).
 
 The structure, beat timings, script rules and pitfalls there are requirements, not suggestions. Load only the type being made.
 
@@ -64,7 +64,7 @@ Read [`references/storyboard.md`](references/storyboard.md) and write two files 
 - `storyboard.md`: a human-readable table with #, purpose, VO, on-screen text, visual, camera move, and duration.
 
 Hard rules:
-- **Word budget** uses the type's VO pace (`video-types.md`). Count words per video, and if a draft is over budget, cut it before showing the user.
+- **Word budget** uses the type's VO pace (`video-types.md`). Types marked VO-optional may be music-only: leave `vo` empty and set `minSec` per scene. Count words per video, and if a draft is over budget, cut it before showing the user.
 - Follow the type's beat structure and timings from its guideline file. One idea per scene.
 - When you present the storyboard, flag any deviation from the guidelines and say why.
 - Every scene names the asset(s) it needs, even ones not captured yet.
@@ -103,13 +103,13 @@ Follow [`references/music.md`](references/music.md).
 
 ## 6. Build and render
 
-Hand off to `/remotion-best-practices` (and `/remotion-captions` for word captions), with this spec:
+Hand off to `/remotion-best-practices` (and `/remotion-captions` for word captions), with this spec. For prebuilt components and for any transition other than `cut`, read [`references/components.md`](references/components.md) first.
 
 - One `<Composition>` per `storyboard.videos[]` entry. Take `id` and `durationInFrames` from `timing.json` (import it statically, no `calculateMetadata` needed), and `width`/`height`/`fps` from the storyboard.
-- Wrap each scene in a `<Sequence from={scene.from} durationInFrames={scene.durationInFrames}>` with `<Audio src={staticFile(scene.audio)} />`, so VO is placed per scene.
+- **`timing.json` is authoritative.** It already includes the transition overlaps. Every scene has `from`, `durationInFrames`, `transition`, `transitionFrames`, and `voFrom` (where its VO starts, after the incoming transition).
+- **Two layers.** Pictures go in a `TransitionSeries`, with each scene's `durationInFrames` and a `TransitionSeries.Transition` of `transitionFrames` before it (a plain sequence when that's 0). VO `<Audio>` and captions go **outside** it, in `<Sequence from={scene.voFrom}>` at absolute frames. Never put audio inside a transition sequence. The pattern is in `components.md`.
 - Drive visual beats from caption timings: highlight or zoom when a key word's `startMs` hits. Don't use hardcoded frames.
 - Camera moves, transitions, and on-screen text come from the storyboard scene fields.
-- **`timing.json` is authoritative. Never overlap scenes.** Build transitions (crossfade, slide, zoom-through) as enter/exit animations inside each scene's own `[from, from + durationInFrames)` window. Do **not** use `@remotion/transitions` `TransitionSeries`: it overlaps scenes and shortens the video, which makes every later caption drift out of sync.
 - Brand colors and fonts come from the product's site or the user's `DESIGN.md`, if present.
 
 Preview: `npx remotion studio` (opens a browser, so tell the user). Then render each video:
@@ -129,7 +129,7 @@ cd videos/<slug> && npx remotion render <video-id> out/<video-id>.mp4
 ffprobe -v error -show_entries format=duration:stream=codec_type -of compact videos/<slug>/out/<id>.mp4
 ```
 
-- The duration must match `timing.json` `seconds` (±0.1s), and the file must contain both `video` and `audio` streams.
+- The duration must match `timing.json` `seconds` (±0.1s), and the file must contain both `video` and `audio` streams. A mismatch usually means a transition in the composition doesn't match `timing.json`.
 - Extract one still per scene midpoint (`npx remotion still <id> --frame=<n>`) and look at them.
 - Run the type's **pre-render checklist** (end of its guideline file) against the stills and `timing.json`, check loudness (`common.md`), and report each item as pass or fail. Fix the failures before delivering.
 - Overview and tutorial videos: write `out/<id>.chapters.txt` from scenes with a `chapter` field, using `timing.json` `from`/fps for the times, and export `out/<id>.srt` via `/remotion-captions`.
