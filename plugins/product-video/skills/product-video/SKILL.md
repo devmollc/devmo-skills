@@ -1,5 +1,5 @@
 ---
-name: promo-videos
+name: product-video
 description: "Produce product marketing and education videos end to end from the terminal: teaser (5-10s), promo (15-45s hook/problem/solution), overview (60-300s feature tour), tutorial series (multiple 60-600s episodes), plus feature announcement, changelog, CLI/dev-tool demo, OSS showcase, testimonial reel, metrics/year-in-review recap, pricing reveal, and logo bumper. Storyboard-first workflow with approval gates, assets captured from a website or supplied by the user, ElevenLabs voiceover with word-level timestamps for caption/animation sync, background music from ElevenLabs Music or GarageBand Apple Loops, rendered with Remotion to MP4, optionally using remocn components and transitions kept in sync with the voiceover. Triggers: 'promo video', 'teaser video', 'product video', 'launch video', 'overview video', 'tutorial videos', 'explainer', 'demo video', 'video from screenshots', 'voiceover video', 'Remotion promo', 'changelog video', 'feature announcement', 'CLI demo video', 'year in review video', 'testimonial video', 'pricing video', 'logo bumper', 'remocn'."
 license: Proprietary
 metadata:
@@ -9,7 +9,7 @@ metadata:
     - remotion-captions
 ---
 
-# Promo Videos
+# Product Video
 
 Storyboard first, voice second, pixels last. Every expensive step (TTS, music, render) sits behind a cheap, reviewable artifact the user approves.
 

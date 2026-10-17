@@ -1,5 +1,5 @@
 {
-  "name": "promo-videos",
+  "name": "product-video",
   "description": "Storyboard-first product video pipeline for Claude Code: teasers, promos, overviews, tutorial series, feature announcements, changelogs, CLI demos, OSS showcases, testimonial reels, metrics recaps, pricing reveals, and logo bumpers. Captures assets from a website or user files, generates ElevenLabs voiceover with word timestamps, sources background music (ElevenLabs Music or GarageBand loops), and renders with Remotion to MP4.",
   "version": "1.1.0",
   "author": {
