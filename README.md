@@ -22,13 +22,13 @@ A [Claude Code](https://claude.com/claude-code) plugin marketplace hosting perso
 From inside Claude Code, run:
 
 ```
-/plugin marketplace add wshayes/devmo-skills
+/plugin marketplace add devmollc/devmo-skills
 ```
 
 Other supported sources:
 
 ```
-/plugin marketplace add https://github.com/wshayes/devmo-skills.git
+/plugin marketplace add https://github.com/devmollc/devmo-skills.git
 /plugin marketplace add /absolute/path/to/devmo-skills      # local checkout
 ```
 
