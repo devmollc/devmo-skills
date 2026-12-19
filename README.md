@@ -14,6 +14,7 @@ A [Claude Code](https://claude.com/claude-code) plugin marketplace hosting perso
 | [`html-app`](plugins/html-app) | Build elaborate, self-contained single-file HTML app artifacts for claude.ai using React, TypeScript, Tailwind CSS v4, and shadcn/ui. Scaffolds a Vite project with 56 pre-installed components, then bundles everything (JS, CSS, assets) into one inlined HTML file. _Adapted from Anthropic's [`web-artifacts-builder`](https://github.com/anthropics/skills) (Apache 2.0), modernized to Node 20+ / Tailwind v4 / React 19._ |
 | [`django-app`](plugins/django-app) | Create, extend, or audit Django 6 apps using house conventions. Qualifying questions (tenant-based → django-rls, SSO, GxP, Stripe, API/MCP) select which reference modules load, so unneeded context stays out. Includes a tested project skeleton rendered by `scripts/render.py`: uv + `src/` layout, justfile, portless HTTPS, Procrastinate + DatabaseCache on Postgres, Tailwind standalone + HTMX, GHCR deploys with promote-by-digest. |
 | [`product-video`](plugins/product-video) | Storyboard-first product video pipeline: teaser, promo, overview, tutorial series, feature announcement, changelog, CLI demo, OSS showcase, testimonial reel, metrics recap, pricing reveal, and logo bumper. Captures website or user assets, generates ElevenLabs voiceover with word timestamps for sync, sources music (ElevenLabs Music or GarageBand loops), and renders MP4s with Remotion. Requires `ELEVENLABS_API_KEY`, Node, ffmpeg, and the official [Remotion Claude Code plugin](https://www.remotion.dev/docs/ai/claude-code-plugin). |
+| [`my-voice`](plugins/my-voice) | Draft or edit prose in William's voice. Strips AI writing patterns (negative contrasts, seesaws, padded triplets, banned vocabulary) and matches a voice reference drawn from his Medium posts. |
 
 ## Use it
 
@@ -43,6 +44,7 @@ Other supported sources:
 /plugin install html-app@devmo-skills
 /plugin install django-app@devmo-skills
 /plugin install product-video@devmo-skills
+/plugin install my-voice@devmo-skills
 /reload-plugins
 ```
 

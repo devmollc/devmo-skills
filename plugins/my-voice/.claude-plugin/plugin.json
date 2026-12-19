@@ -1,0 +1,9 @@
+{
+  "name": "my-voice",
+  "description": "Strip AI writing patterns and draft or edit prose in William's natural voice. Trigger whenever drafting, editing, or humanizing emails, posts, docs, or messages.",
+  "version": "1.0.0",
+  "author": {
+    "name": "William Hayes",
+    "email": "william.s.hayes@gmail.com"
+  }
+}

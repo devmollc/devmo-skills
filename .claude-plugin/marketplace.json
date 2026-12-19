@@ -69,6 +69,13 @@
       "category": "productivity",
       "source": "./plugins/product-video",
       "strict": true
+    },
+    {
+      "name": "my-voice",
+      "description": "Strip AI writing patterns and draft or edit prose in William's natural voice. Bans negative contrasts, seesaws, padded triplets and AI vocabulary, and matches a voice reference drawn from his Medium posts.",
+      "category": "productivity",
+      "source": "./plugins/my-voice",
+      "strict": true
     }
   ]
 }
