@@ -55,7 +55,7 @@ def main():
     parser.add_argument("--version", default="1.0")
     parser.add_argument("--approver", default="<Approver>")
     parser.add_argument("--company", default=COMPANY_PLACEHOLDER,
-                        help="appears in the header block")
+                        help="appears as the header wordmark")
     parser.add_argument("--draft", type=int, default=1)
     parser.add_argument("-o", "--outdir", type=Path, default=Path("build"))
     args = parser.parse_args()

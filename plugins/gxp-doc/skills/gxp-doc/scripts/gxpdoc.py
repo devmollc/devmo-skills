@@ -50,7 +50,9 @@ INDENT = {
     3: (0.65, 1.10),
     4: (1.10, 1.65),
 }
-BULLET_INDENT = (1.65, 1.90)
+#: A bullet sits at the text x of the paragraph that introduces it, and its
+#: own text this much further in.
+BULLET_HANG = 0.25
 BODY_INDENT = 0.30
 
 #: Rows that must never appear in a control block. A document carries no
@@ -254,60 +256,6 @@ def _write_cell(cell, text, size=10, bold=False, caps=False, align=None):
     return para
 
 
-def write_page_header(header, company, banner, doc_id, title, version,
-                      logo_path=None):
-    """Write the standard header block (B/1), replacing whatever is there.
-
-    A function rather than a GxpDoc method so an existing document can be
-    given the current block without re-emitting its body.
-    """
-    root = header._element
-    for child in list(root):
-        root.remove(child)
-    # A header must end in a paragraph; this one is also the gap between the
-    # block and the body text.
-    spacer = header.add_paragraph()
-
-    table = header.add_table(rows=3, cols=3, width=Inches(7.0))
-    spacer._p.addprevious(table._tbl)
-    table.autofit = False
-    widths = (1.5, 4.2, 1.3)
-    # Word lays out from the cell widths, LibreOffice from the column grid.
-    for column, width in zip(table.columns, widths):
-        column.width = Inches(width)
-    for row in table.rows:
-        for cell, width in zip(row.cells, widths):
-            cell.width = Inches(width)
-            cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-
-    centre = WD_ALIGN_PARAGRAPH.CENTER
-    top = table.rows[0].cells
-    # The company sits inside the block, beside the document type, so the
-    # block is the whole header and nothing floats above it.
-    if logo_path:
-        para = _write_cell(top[0], "", align=centre)
-        para.add_run().add_picture(str(logo_path), height=Inches(0.3))
-    else:
-        _write_cell(top[0], company, size=12, bold=True, align=centre)
-    _write_cell(top[1].merge(top[2]), banner, size=12, bold=True, caps=True,
-                align=centre)
-
-    for cell, label in zip(
-        table.rows[1].cells,
-        ("Document ID", "Document Description", "Version No."),
-    ):
-        _write_cell(cell, label, size=10, align=centre)
-
-    for cell, value in zip(table.rows[2].cells, (doc_id, title.upper(), version)):
-        _write_cell(cell, value, size=10, bold=True, align=centre)
-
-    # The header block is the one table with solid black rules and no
-    # shading -- it reads as furniture, not content.
-    _borders(table, outer_eighths=12, inner_eighths=6, color=HEADER_BORDER)
-    _cell_margins(table, 0.05)
-    return table
-
-
 # --------------------------------------------------------------------------
 # Builder
 # --------------------------------------------------------------------------
@@ -342,6 +290,7 @@ class GxpDoc:
         self.doc = Document()
         self._counters = [0, 0, 0, 0]
         self._section_names = []
+        self._text_x = BODY_INDENT  # where the last paragraph's text starts
 
         self._page_setup()
         self._update_fields_on_open()
@@ -421,18 +370,48 @@ class GxpDoc:
         bullet = styles.add_style("GxP Bullet", WD_STYLE_TYPE.PARAGRAPH)
         bullet.base_style = styles["Normal"]
         fmt = bullet.paragraph_format
-        fmt.left_indent = _inches(BULLET_INDENT[1])
-        fmt.first_line_indent = _inches(BULLET_INDENT[0] - BULLET_INDENT[1])
-        fmt.tab_stops.add_tab_stop(_inches(BULLET_INDENT[1]), WD_TAB_ALIGNMENT.LEFT)
+        # bullet() sets the left indent; it depends on the clause above.
+        fmt.first_line_indent = _inches(-BULLET_HANG)
 
     # -- page furniture ---------------------------------------------------
 
     def _build_header(self):
-        write_page_header(
-            self.doc.sections[0].header, company=self.company,
-            banner=BANNER[self.doc_type], doc_id=self.doc_id,
-            title=self.title, version=self.version, logo_path=self.logo_path,
-        )
+        header = self.doc.sections[0].header
+        wordmark = header.paragraphs[0]
+        wordmark.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        wordmark.paragraph_format.space_after = Pt(2)
+        if self.logo_path:
+            wordmark.add_run().add_picture(str(self.logo_path), height=Inches(0.35))
+        else:
+            _set_font(wordmark.add_run(self.company), size=14, bold=True)
+
+        table = header.add_table(rows=3, cols=3, width=Inches(7.0))
+        table.autofit = False
+        for row in table.rows:
+            for cell, width in zip(row.cells, (1.5, 4.2, 1.3)):
+                cell.width = Inches(width)
+                cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+
+        centre = WD_ALIGN_PARAGRAPH.CENTER
+        banner = _merge_row(table, 0)
+        _write_cell(banner, BANNER[self.doc_type], size=12, bold=True,
+                    caps=True, align=centre)
+
+        for cell, label in zip(
+            table.rows[1].cells,
+            ("Document ID", "Document Description", "Version No."),
+        ):
+            _write_cell(cell, label, size=10, align=centre)
+
+        values = (self.doc_id, self.title.upper(), self.version)
+        for cell, value in zip(table.rows[2].cells, values):
+            _write_cell(cell, value, size=10, bold=True, align=centre)
+
+        # The header block is the one table with solid black rules and no
+        # shading -- it reads as furniture, not content.
+        _borders(table, outer_eighths=12, inner_eighths=6, color=HEADER_BORDER)
+        _cell_margins(table, 0.05)
+        header.add_paragraph()
 
     def _build_footer(self):
         footer = self.doc.sections[0].footer
@@ -478,6 +457,7 @@ class GxpDoc:
         return self._numbered(level, number, text)
 
     def _numbered(self, level, number, text):
+        self._text_x = INDENT[level][1]
         para = self.doc.add_paragraph(style=f"GxP L{level}")
         size, bold = (13, True) if level == 1 else (11, False)
         _set_font(para.add_run(f"{number}\t"), size=size, bold=bold)
@@ -485,12 +465,15 @@ class GxpDoc:
         return para
 
     def body(self, text):
+        self._text_x = BODY_INDENT
         para = self.doc.add_paragraph(style="GxP Body")
         _set_font(para.add_run(text), size=11)
         return para
 
     def bullet(self, text):
         para = self.doc.add_paragraph(style="GxP Bullet")
+        # Word stops the tab after the bullet at the hanging indent.
+        para.paragraph_format.left_indent = _inches(self._text_x + BULLET_HANG)
         _set_font(para.add_run("•\t"), size=11)
         _set_font(para.add_run(text), size=11)
         return para

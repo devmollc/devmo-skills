@@ -1,6 +1,6 @@
 # GxP Document Style Guide
 
-Company-agnostic. The header company cell is a `<Company Name>` placeholder
+Company-agnostic. The header wordmark is a `<Company Name>` placeholder
 resolved per project — see SKILL.md.
 
 The authority for how a controlled document looks. `scripts/gxpdoc.py`
@@ -50,22 +50,21 @@ copy. Register every document on the Document Master List.
 
 US Letter, 1" margins, 0.5" header and footer distance (`B/3`).
 
-Header — one three-column table on the section header, so Word repeats it on
-every page (`B/1`). The company name is inside the block, beside the document
-type; nothing sits above or outside the table:
+Header — company wordmark, then a three-column table, both on the section
+header so Word repeats them on every page (`B/1`):
 
 ```
-╔═══════════════╦═══════════════════════════════════════════════════════════╗
-║ <Company Name>║              STANDARD OPERATING PROCEDURE                 ║
-╠═══════════════╬═══════════════════════════════════════╦═══════════════════╣
+<Company Name>
+╔═══════════════════════════════════════════════════════════════════════════╗
+║              STANDARD OPERATING PROCEDURE                                 ║
+╠═══════════════╦═══════════════════════════════════════╦═══════════════════╣
 ║  Document ID  ║        Document Description           ║    Version No.    ║
 ╠═══════════════╬═══════════════════════════════════════╬═══════════════════╣
 ║   SOP-014     ║      DEVIATION TRENDING PROCEDURE     ║        1.0        ║
 ╚═══════════════╩═══════════════════════════════════════╩═══════════════════╝
 ```
 
-- Widths 1.5" / 4.2" / 1.3". Top row: company in the first cell, banner
-  merged across the other two.
+- Widths 1.5" / 4.2" / 1.3". Banner row merged across all three.
 - Solid **black** borders, 1.5pt outer and 0.75pt inner. **No shading**; all
   cells white. This is the one table that does not follow component E — the
   header block reads as furniture, not content.
@@ -75,7 +74,7 @@ type; nothing sits above or outside the table:
 - Banner vocabulary: `QUALITY MANUAL`, `QUALITY POLICY`, `STANDARD OPERATING
   PROCEDURE`, `WORK INSTRUCTION`, `FORM`, `LOG`, `VALIDATION PROTOCOL`,
   `VALIDATION REPORT`.
-- Company cell is 12pt bold text, defaulting to the literal `<Company Name>`
+- Wordmark is 14pt bold text, defaulting to the literal `<Company Name>`
   until `--company` supplies the real one. `GxpDoc(logo_path=...)` swaps in an
   image when one exists.
 
@@ -222,7 +221,7 @@ The only non-white fill in a document is the `#F2F2F2` body-table header row.
 | 2 | `5.1.` | 0.30" | 0.65" | 11pt | regular | Sentence |
 | 3 | `5.1.1.` | 0.65" | 1.10" | 11pt | regular | Sentence |
 | 4 | `5.1.1.1.` | 1.10" | 1.65" | 11pt | regular | Sentence |
-| bullet | `•` | 1.65" | 1.90" | 11pt | regular | Sentence |
+| bullet | `•` | text of the clause above | + 0.25" | 11pt | regular | Sentence |
 | body | — | 0.30" | — | 11pt | regular | — |
 
 Level 1 is the only visually distinct heading. Levels 2–4 sit in the plain
@@ -234,6 +233,8 @@ Rules (`J/6c`):
 - Every level carries a trailing period.
 - Hanging indent at every level; wrapped lines align to the text column, never
   back to the number.
+- A bullet lines up under the text of the clause that introduces it: at 0.65"
+  after a level 2, 1.10" after a level 3, 1.65" after a level 4.
 - **Numbers are literal text, never Word auto-numbering.** Auto-numbering
   renumbers silently on insert and would invalidate every `§5.2` citation in
   every other document. Levels are still real paragraph styles (`GxP L1`–
@@ -242,7 +243,7 @@ Rules (`J/6c`):
   `Approval` therefore render as `REFERENCES`, `REVISION HISTORY`, `APPROVAL`.
 - No standalone title paragraph (`J/6e`).
 
-Other sizes: company cell 12pt bold, banner 12pt bold caps, header labels 10pt
+Other sizes: wordmark 14pt bold, banner 12pt bold caps, header labels 10pt
 regular, header values 10pt bold, table header cell 10pt bold, table body cell
 10pt regular, footer 9pt. Line spacing 1.15, 6pt after each clause, 12pt
 before a level 1. No underline anywhere — it reads as a hyperlink. Italics

@@ -27,7 +27,10 @@ def build():
     doc.clause(2, "To exercise every construct the builder can emit.")
     doc.h1("Procedure")
     doc.clause(2, "The Document Owner drafts the document.")
+    doc.bullet("Under a level 2 clause")
     doc.clause(3, "A wrapped clause " + "with enough text to wrap " * 8)
+    doc.bullet("Under a level 3 clause")
+    doc.bullet("And the bullet after it")
     doc.clause(4, "Change management shall include the following:")
     doc.bullet("Description of the change and the justification")
     doc.table(["Prefix", "Type", "Example"],
@@ -61,13 +64,11 @@ def main():
 
         # -- header block -------------------------------------------------
         header = section.header
-        assert not any(p.text for p in header.paragraphs), \
-            "nothing sits outside the header block"
+        assert header.paragraphs[0].text == "Acme Pharma", \
+            header.paragraphs[0].text
         assert len(header.tables) == 1, "header carries exactly one table"
         table = header.tables[0]
-        assert [c.text for c in table.rows[0].cells] == [
-            "Acme Pharma", "STANDARD OPERATING PROCEDURE",
-            "STANDARD OPERATING PROCEDURE"], "company beside the merged banner"
+        assert table.rows[0].cells[0].text == "STANDARD OPERATING PROCEDURE"
         assert [c.text for c in table.rows[1].cells] == [
             "Document ID", "Document Description", "Version No."]
         assert [c.text for c in table.rows[2].cells] == [
@@ -120,6 +121,18 @@ def main():
             fmt = doc.styles[f"GxP L{level}"].paragraph_format
             assert fmt.left_indent == gxpdoc._inches(text_x), level
             assert fmt.first_line_indent == gxpdoc._inches(number_x - text_x), level
+
+        # a bullet sits under the text of whatever introduces it
+        above, seen = None, []
+        for para in doc.paragraphs:
+            if para.style.name == "GxP Bullet":
+                fmt = para.paragraph_format
+                assert fmt.left_indent == gxpdoc._inches(
+                    above + gxpdoc.BULLET_HANG), para.text
+                seen.append(above)
+            elif para.style.name.startswith("GxP L"):
+                above = gxpdoc.INDENT[int(para.style.name[-1])][1]
+        assert seen == [0.65, 1.10, 1.10, 1.65], seen
 
         assert doc.styles["GxP L1"].font.size.pt == 13
         assert doc.styles["GxP L1"].font.bold is True
@@ -178,12 +191,11 @@ def main():
     assert not hasattr(GxpDoc, "control_block"), \
         "the metadata block is gone; the page header carries identity now"
 
-    # The skill is company-agnostic: the company cell defaults to a placeholder
+    # The skill is company-agnostic: the wordmark defaults to a placeholder
     # that the linter refuses to let through into a signature copy.
     assert gxpdoc.COMPANY == gxpdoc.COMPANY_PLACEHOLDER == "<Company Name>"
     default = GxpDoc("SOP-999", "X", "sop", "1.0")
-    assert (default.doc.sections[0].header.tables[0].rows[0].cells[0].text
-            == "<Company Name>")
+    assert default.doc.sections[0].header.paragraphs[0].text == "<Company Name>"
 
     with tempfile.TemporaryDirectory() as tmp:
         for bad_name in ("SOP-999.docx", "SOP-999_X_v2.0.docx",

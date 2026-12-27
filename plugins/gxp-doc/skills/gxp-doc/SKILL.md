@@ -15,7 +15,7 @@ description: >
 
 ## Company name — resolve this first
 
-The page header block carries the company name in its top-left cell. It defaults to the literal
+The page header carries a company wordmark. It defaults to the literal
 placeholder `<Company Name>`, which `check_doc.py` reports as a warning in a
 draft and an **error** in any file without a `_DRAFT<N>` suffix — so it cannot
 reach a signature copy unnoticed.

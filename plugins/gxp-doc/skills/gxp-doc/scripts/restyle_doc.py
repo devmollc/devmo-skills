@@ -288,7 +288,7 @@ def main():
     parser.add_argument("--report", type=Path,
                         default=Path("build/qms-gap-report.md"))
     parser.add_argument("--company", default="",
-                        help="header company cell; defaults to the Company row of "
+                        help="header wordmark; defaults to the Company row of "
                              "the document's own metadata block, if it has one")
     parser.add_argument("--master-list", type=Path, default=MASTER_LIST,
                         help="xlsx used to resolve References titles")
