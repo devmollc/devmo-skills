@@ -61,11 +61,13 @@ def main():
 
         # -- header block -------------------------------------------------
         header = section.header
-        assert header.paragraphs[0].text == "Acme Pharma", \
-            header.paragraphs[0].text
+        assert not any(p.text for p in header.paragraphs), \
+            "nothing sits outside the header block"
         assert len(header.tables) == 1, "header carries exactly one table"
         table = header.tables[0]
-        assert table.rows[0].cells[0].text == "STANDARD OPERATING PROCEDURE"
+        assert [c.text for c in table.rows[0].cells] == [
+            "Acme Pharma", "STANDARD OPERATING PROCEDURE",
+            "STANDARD OPERATING PROCEDURE"], "company beside the merged banner"
         assert [c.text for c in table.rows[1].cells] == [
             "Document ID", "Document Description", "Version No."]
         assert [c.text for c in table.rows[2].cells] == [
@@ -176,11 +178,12 @@ def main():
     assert not hasattr(GxpDoc, "control_block"), \
         "the metadata block is gone; the page header carries identity now"
 
-    # The skill is company-agnostic: the wordmark defaults to a placeholder
+    # The skill is company-agnostic: the company cell defaults to a placeholder
     # that the linter refuses to let through into a signature copy.
     assert gxpdoc.COMPANY == gxpdoc.COMPANY_PLACEHOLDER == "<Company Name>"
     default = GxpDoc("SOP-999", "X", "sop", "1.0")
-    assert default.doc.sections[0].header.paragraphs[0].text == "<Company Name>"
+    assert (default.doc.sections[0].header.tables[0].rows[0].cells[0].text
+            == "<Company Name>")
 
     with tempfile.TemporaryDirectory() as tmp:
         for bad_name in ("SOP-999.docx", "SOP-999_X_v2.0.docx",

@@ -132,7 +132,7 @@ def heading_text(paragraph):
 
 
 def check_header(doc, f, doc_id, version, is_draft=True):
-    """B — wordmark + 3-column banner table with black rules, no shading."""
+    """B — 3-column block (company beside the banner), black rules, no shading."""
     header = doc.sections[0].header
     if not header.tables:
         f.error("B/1", "no header table: the standardized 3-column banner "
@@ -144,7 +144,11 @@ def check_header(doc, f, doc_id, version, is_draft=True):
         f.error("B/1", f"header table is {len(grid)}x{len(grid[0])}, expected 3x3")
         return
 
-    banner = grid[0][0].strip().upper()
+    company, banner = grid[0][0].strip(), grid[0][1].strip().upper()
+    if company.upper() in set(BANNER.values()):
+        f.error("B/1", "header block has no company cell: the company name "
+                       "belongs in the first cell of the top row, beside the "
+                       "banner")
     if banner not in set(BANNER.values()):
         f.error("B/1", f"header banner {banner!r} is not one of "
                        f"{sorted(set(BANNER.values()))}")
@@ -175,12 +179,15 @@ def check_header(doc, f, doc_id, version, is_draft=True):
                 f.error("B/1", "header table must not be shaded")
                 break
 
-    wordmark = header.paragraphs[0].text.strip() if header.paragraphs else ""
-    if not wordmark and not (header.paragraphs and header.paragraphs[0].runs):
-        f.warn("B/1", "no company wordmark above the header table")
-    elif wordmark == COMPANY_PLACEHOLDER:
+    has_logo = "<w:drawing" in table.rows[0].cells[0]._tc.xml
+    if not company and not has_logo:
+        f.warn("B/1", "no company name in the header block")
+    elif company == COMPANY_PLACEHOLDER:
         level = f.warn if is_draft else f.error
-        level("B/1", f"company wordmark is still {COMPANY_PLACEHOLDER}")
+        level("B/1", f"company name is still {COMPANY_PLACEHOLDER}")
+    if any(p.text.strip() for p in header.paragraphs):
+        f.error("B/1", "text outside the header block: the company name "
+                       "belongs inside it")
 
 
 def check_footer(doc, f):

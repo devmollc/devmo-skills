@@ -1,6 +1,6 @@
 # GxP Document Style Guide
 
-Company-agnostic. The header wordmark is a `<Company Name>` placeholder
+Company-agnostic. The header company cell is a `<Company Name>` placeholder
 resolved per project — see SKILL.md.
 
 The authority for how a controlled document looks. `scripts/gxpdoc.py`
@@ -50,21 +50,22 @@ copy. Register every document on the Document Master List.
 
 US Letter, 1" margins, 0.5" header and footer distance (`B/3`).
 
-Header — company wordmark, then a three-column table, both on the section
-header so Word repeats them on every page (`B/1`):
+Header — one three-column table on the section header, so Word repeats it on
+every page (`B/1`). The company name is inside the block, beside the document
+type; nothing sits above or outside the table:
 
 ```
-<Company Name>
-╔═══════════════════════════════════════════════════════════════════════════╗
-║              STANDARD OPERATING PROCEDURE                                 ║
-╠═══════════════╦═══════════════════════════════════════╦═══════════════════╣
+╔═══════════════╦═══════════════════════════════════════════════════════════╗
+║ <Company Name>║              STANDARD OPERATING PROCEDURE                 ║
+╠═══════════════╬═══════════════════════════════════════╦═══════════════════╣
 ║  Document ID  ║        Document Description           ║    Version No.    ║
 ╠═══════════════╬═══════════════════════════════════════╬═══════════════════╣
 ║   SOP-014     ║      DEVIATION TRENDING PROCEDURE     ║        1.0        ║
 ╚═══════════════╩═══════════════════════════════════════╩═══════════════════╝
 ```
 
-- Widths 1.5" / 4.2" / 1.3". Banner row merged across all three.
+- Widths 1.5" / 4.2" / 1.3". Top row: company in the first cell, banner
+  merged across the other two.
 - Solid **black** borders, 1.5pt outer and 0.75pt inner. **No shading**; all
   cells white. This is the one table that does not follow component E — the
   header block reads as furniture, not content.
@@ -74,7 +75,7 @@ header so Word repeats them on every page (`B/1`):
 - Banner vocabulary: `QUALITY MANUAL`, `QUALITY POLICY`, `STANDARD OPERATING
   PROCEDURE`, `WORK INSTRUCTION`, `FORM`, `LOG`, `VALIDATION PROTOCOL`,
   `VALIDATION REPORT`.
-- Wordmark is 14pt bold text, defaulting to the literal `<Company Name>`
+- Company cell is 12pt bold text, defaulting to the literal `<Company Name>`
   until `--company` supplies the real one. `GxpDoc(logo_path=...)` swaps in an
   image when one exists.
 
@@ -241,7 +242,7 @@ Rules (`J/6c`):
   `Approval` therefore render as `REFERENCES`, `REVISION HISTORY`, `APPROVAL`.
 - No standalone title paragraph (`J/6e`).
 
-Other sizes: wordmark 14pt bold, banner 12pt bold caps, header labels 10pt
+Other sizes: company cell 12pt bold, banner 12pt bold caps, header labels 10pt
 regular, header values 10pt bold, table header cell 10pt bold, table body cell
 10pt regular, footer 9pt. Line spacing 1.15, 6pt after each clause, 12pt
 before a level 1. No underline anywhere — it reads as a hyperlink. Italics
