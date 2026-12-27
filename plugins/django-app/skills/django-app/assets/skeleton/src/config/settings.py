@@ -202,6 +202,7 @@ SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"  # Strict breaks SSO callbacks and emailed links
 SESSION_COOKIE_AGE = env.int("SESSION_COOKIE_AGE", default=8 * 3600 if HARDENED else 14 * 86400)
 CSRF_COOKIE_SECURE = HARDENED
+CSRF_FAILURE_VIEW = "config.views.csrf_failure"  # a double-submitted login redirects instead of 403ing
 # [tenant]
 # Shared across tenant subdomains so login survives the canonical-subdomain redirect.
 SESSION_COOKIE_DOMAIN = env("SESSION_COOKIE_DOMAIN", default=f".{BASE_DOMAIN_NAME}")

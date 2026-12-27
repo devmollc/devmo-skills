@@ -36,6 +36,7 @@
 | CLAUDE.md facts | Python/Django version, user model path, server (gunicorn/uvicorn), orchestration | appsfolio, gxpsign, meetingsignals |
 | Prod pinned | no `:latest` in prod compose/workflow; version tag created post-verify | — |
 | Logout on GET | `ACCOUNT_LOGOUT_ON_GET` | meetingsignals |
+| Double-submitted login 403s | `CSRF_FAILURE_VIEW` unset (foundation.md § Auth baseline) | all, before 2026-12 |
 
 **Tenant (if on)**
 

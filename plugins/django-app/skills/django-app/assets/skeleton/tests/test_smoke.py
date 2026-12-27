@@ -3,7 +3,8 @@ import re
 from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.core.management import call_command
-from django.test import override_settings
+from django.shortcuts import resolve_url
+from django.test import Client, override_settings
 import pytest
 
 
@@ -35,6 +36,20 @@ def test_ensure_superuser_is_idempotent_and_can_log_in(client):
     call_command("ensure_superuser", "root@example.com", password="correct-horse-battery")
     call_command("ensure_superuser", "root@example.com", password="correct-horse-battery-2")
     assert client.login(email="root@example.com", password="correct-horse-battery-2")
+
+
+@pytest.mark.django_db
+def test_double_submitted_login_redirects_instead_of_403(user_factory):
+    """Password-manager autofill + Enter: the second POST carries the token the first one rotated."""
+    login_url = resolve_url(settings.LOGIN_URL)
+    home = resolve_url(settings.LOGIN_REDIRECT_URL)
+    client = Client(enforce_csrf_checks=True)
+    client.force_login(user_factory())
+    assert client.post(login_url)["Location"] == home  # no token: what the stale second submit looks like
+    assert client.post(login_url, {"next": "/somewhere/"})["Location"] == "/somewhere/"
+    assert client.post(login_url, {"next": "https://evil.example/"})["Location"] == home
+    assert client.post("/ht/").status_code == 403  # only the login path is forgiven
+    assert Client(enforce_csrf_checks=True).post(login_url).status_code == 403  # and only when signed in
 
 
 @pytest.mark.security

@@ -161,6 +161,8 @@ ACCOUNT_ADAPTER = "accounts.adapters.AccountAdapter"
 
 Password `MinimumLengthValidator` min 12. Override allauth templates under `templates/account/`.
 
+**Double-submitted login.** `CSRF_FAILURE_VIEW = "config.views.csrf_failure"` (in the skeleton). A password manager that fills and submits the login form, plus the user pressing Enter (or a login tab left open after signing in elsewhere), posts the form twice: the first POST signs in and rotates the CSRF token, the second 403s with "CSRF verification failed" although the user is signed in. The view redirects a signed-in user's POST to the login path (`LOGIN_URL`, plus `admin:login`) to a host-checked `next` or `LOGIN_REDIRECT_URL`; anonymous requests and every other path keep Django's 403. Don't disable token rotation or `csrf_exempt` the login view instead. A login view at a path other than `LOGIN_URL` (a magic-link redeem POST) has to be added to `_login_paths`. Guarded by `test_double_submitted_login_redirects_instead_of_403` in `tests/test_smoke.py`. Background: <https://jefftriplett.com/2026/why-your-django-login-403s-when-1password-fills-it-in/>.
+
 Alternative for low-stakes, buyer-only admin surfaces: a hand-rolled magic link (refractions `manager/auth.py`) — `TimestampSigner(salt=…)`, 15-minute expiry, single-use via the cache, **verify and spend in separate steps** so link-preview bots don't burn the link. Default to allauth.
 
 ## Realtime (only if Q6 = yes)
