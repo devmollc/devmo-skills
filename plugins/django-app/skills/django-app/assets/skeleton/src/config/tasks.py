@@ -3,8 +3,14 @@ from procrastinate.contrib.django import app
 
 
 @app.task(queue="emails", retry=5, name="send_email")
-def send_email_task(message: dict) -> None:
+def send_email_task(email_id: str) -> None:
     """Send one queued message through the `transport` mailer (the default mailer would re-queue it)."""
+    from accounts.models import QueuedEmail
+
+    queued = QueuedEmail.objects.filter(pk=email_id).first()
+    if queued is None:  # sent by an earlier attempt that died before the job was marked done
+        return
+    message = queued.message
     email = EmailMultiAlternatives(
         subject=message["subject"],
         body=message["body"],
@@ -19,3 +25,4 @@ def send_email_task(message: dict) -> None:
     for content, mimetype in message.get("alternatives", []):
         email.attach_alternative(content, mimetype)
     email.send()
+    queued.delete()

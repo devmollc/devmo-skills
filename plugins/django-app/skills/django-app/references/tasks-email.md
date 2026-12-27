@@ -15,13 +15,13 @@ PROCRASTINATE_IMPORT_PATHS = ["config.tasks", "documents.tasks"]   # every modul
 from procrastinate.contrib.django import app
 
 @app.task(queue="emails", retry=5, name="send_email")
-def send_email_task(payload: dict): ...
+def send_email_task(email_id: str): ...      # ids only: arguments are logged and kept
 
 @app.periodic(cron="0 2 * * *", periodic_id="daily_cleanup")
 @app.task(queue="maintenance", name="daily_cleanup")
 def daily_cleanup(timestamp: int): ...
 
-send_email_task.defer(payload=...)           # from views / services
+send_email_task.defer(email_id=...)          # from views / services
 ```
 
 - Queues by purpose: `emails`, `default`, `maintenance`, and a named queue for heavy work (`signing`, `ocr`).
@@ -42,7 +42,7 @@ MAILERS = {
 }   # dev: transport = SMTP to Mailpit with OPTIONS {"host": ..., "port": 1025}
 ```
 
-`ProcrastinateEmailBackend.send_messages` serialises each message (to, subject, body, alternatives, headers) and `.defer()`s `send_email_task`. The task builds the message with `connection=mailers["transport"]`; the default mailer would re-queue it. Attachments either go direct through `transport` or are stored and linked. The skeleton has both (`src/config/email_backends.py`, `tasks.py`). Older repos (eqms, gxpsign, appsfolio) use the pre-6.1 `EMAIL_BACKEND` + `ACTUAL_EMAIL_BACKEND` pair to do the same thing.
+`ProcrastinateEmailBackend.send_messages` saves each message (to, subject, body, alternatives, headers) as a `QueuedEmail` row and `.defer()`s `send_email_task` with **only the row's id**; the task deletes the row once it is sent. Never put a message or a link in a job's arguments: Procrastinate logs them and keeps finished jobs, so reset, confirmation and invitation links would sit readable in `procrastinate_jobs` for good. An app that did has old rows to delete too: finished `send_email` jobs. The task builds the message with `connection=mailers["transport"]`; the default mailer would re-queue it. Attachments either go direct through `transport` or are stored and linked. The skeleton has both (`src/config/email_backends.py`, `tasks.py`). Older repos (eqms, gxpsign, appsfolio) use the pre-6.1 `EMAIL_BACKEND` + `ACTUAL_EMAIL_BACKEND` pair to do the same thing.
 
 - **Dev: Mailpit** (`axllent/mailpit` in `docker-compose.yml`, SMTP on 1025, UI on 8025). Real HTML rendering, and e2e tests read it over its HTTP API. Console backend only in unit tests.
 - **Prod: Amazon SES** via `django-ses[events]`. The bounce/complaint SNS webhook goes at `/ses/events/` (`SESEventWebhookView`, which verifies the SNS signature, tenant-exempt), with signal receivers that log and suppress bounced addresses.
@@ -53,6 +53,8 @@ MAILERS = {
 ## Cache
 
 `DatabaseCache` on Postgres, created by migration or `createcachetable` in `just setup`. gxpsign makes the table `UNLOGGED` (a management command) for speed, since the data is disposable. Used for rate limits and single-use tokens.
+
+**Raise `MAX_ENTRIES`.** Past it (300 by default) Django drops entries, so a flood of requests can push out the failed sign-in counters and lift the limit. The skeleton sets 50,000. `DatabaseCache.incr` also isn't atomic: two requests at once can count as one. For a limit that must hold exactly, count in a table with one `INSERT … ON CONFLICT DO UPDATE … RETURNING count`.
 
 Why not LocMem: each gunicorn worker gets its own copy, so every "N per hour" limit is silently multiplied by the worker count (refractions comment). If a rate limiter must stay on LocMem for now, say so in a `ponytail:` comment naming the ceiling.
 

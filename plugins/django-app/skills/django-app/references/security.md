@@ -24,6 +24,7 @@ HARDENED = env.bool("SECURITY_HARDENING", default=not DEBUG)
 | `SESSION_COOKIE_DOMAIN` / `CSRF_COOKIE_DOMAIN` | `.{BASE_DOMAIN_NAME}` for tenant subdomains | set a distinct cookie *name* per env so test and prod on sibling domains don't collide |
 | `CSRF_TRUSTED_ORIGINS` | derived: `https://{BASE}`, `https://*.{BASE}` | |
 | `X_FRAME_OPTIONS` | `"DENY"` | |
+| `ALLAUTH_TRUSTED_PROXY_COUNT` | 2 behind Cloudflare and Traefik, 1 behind Traefik alone, 0 in dev (`TRUSTED_PROXY_COUNT`) | unset, allauth sees the proxy's address: everyone shares one sign-in limit and one person can lock out all the others. Set higher than the proxies there really are, every sign-in fails with a 500, so try one after the first deploy |
 | `SECURE_CONTENT_TYPE_NOSNIFF` | `True` | |
 | `SECURE_REFERRER_POLICY` | `"same-origin"` | |
 | `SECURE_CROSS_ORIGIN_OPENER_POLICY` | `"same-origin"` | |

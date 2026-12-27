@@ -59,3 +59,15 @@ class User(AbstractUser):
 
     def __str__(self):
         return self.email
+
+
+class QueuedEmail(models.Model):
+    """A message waiting for the worker, deleted once sent.
+
+    The queue logs every job's arguments and keeps finished jobs, and messages hold
+    password-reset and invitation links. So a job carries only this row's id.
+    """
+
+    id = models.UUIDField(primary_key=True, db_default=UUIDv7(), editable=False)
+    message = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)

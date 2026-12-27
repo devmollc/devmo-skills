@@ -2,7 +2,7 @@ import logging
 
 from django.db import connection
 from django.http import HttpResponse
-from django.shortcuts import render
+from django.template.loader import render_to_string
 
 logger = logging.getLogger(__name__)
 
@@ -27,4 +27,5 @@ def server_error(request):
         event_id = last_event_id()
     except ImportError:
         event_id = None
-    return render(request, "errors/500.html", {"sentry_event_id": event_id}, status=500)
+    # Without the request: what every page is given (who is signed in, their tenant) may be what just failed.
+    return HttpResponse(render_to_string("errors/500.html", {"sentry_event_id": event_id}), status=500)

@@ -15,7 +15,7 @@
 - `*ARGS` passes through flags: `test *ARGS: uv run pytest {{ARGS}}`.
 - Idempotent everything: `tailwind-setup` checks its version before downloading; `superuser` creates or resets; `db` waits (`--wait`) on healthchecks.
 - Destructive recipes confirm (`read -p … [y/N]`), prod variants always.
-- Stop commands tolerate absence: `-@pkill -f "…" 2>/dev/null || true`.
+- `just stop` stops only processes started in this folder (it compares their working directory). A bare `pkill -f "manage.py runserver"` stops every project's.
 - **Fail loudly in build steps** — e.g. refractions `manifest-prod` greps for a leftover `localhost` and exits 1; a release recipe refuses a shallow clone.
 
 ## `just dev` — one terminal, everything running

@@ -11,7 +11,7 @@ RUN uv sync --frozen --no-dev
 # Built with uvx so the docs generator never enters the app's dependency tree.
 COPY zensical.toml /app/
 COPY help /app/help
-RUN uvx zensical build
+RUN uvx zensical@0.1.8 build
 # [/help]
 
 # ---- CSS (Tailwind standalone, no Node) --------------------------------------

@@ -64,7 +64,6 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    "django.contrib.sites",
     "allauth",
     "allauth.account",
     "crispy_forms",
@@ -105,7 +104,6 @@ if DEBUG:
 
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
-SITE_ID = 1
 
 TEMPLATES = [
     {
@@ -153,7 +151,15 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Postgres-backed cache: shared across workers, so rate limits and single-use
 # tokens mean what they say. LocMem would give each worker its own copy.
-CACHES = {"default": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": "django_cache"}}
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "django_cache",
+        # Past this many entries Django drops some. At the default 300, a flood of requests
+        # could push out allauth's failed sign-in counters and lift its limit.
+        "OPTIONS": {"MAX_ENTRIES": 50_000},
+    }
+}
 
 # --- Auth -------------------------------------------------------------------
 AUTH_USER_MODEL = "accounts.User"
@@ -173,6 +179,10 @@ ACCOUNT_USER_MODEL_USERNAME_FIELD = None
 ACCOUNT_EMAIL_VERIFICATION = "mandatory"
 ACCOUNT_CONFIRM_EMAIL_ON_GET = False  # mail scanners pre-fetch GET links
 ACCOUNT_LOGOUT_ON_GET = False  # a GET must not change state
+# Limits on sign-in attempts go by address. Without this everyone shares the proxy's, and one person can use up
+# everybody's. 2 = Cloudflare, then Traefik. Set 1 where DNS points straight at Traefik: a number higher than the
+# proxies there really are makes every sign-in fail with a 500.
+ALLAUTH_TRUSTED_PROXY_COUNT = env.int("TRUSTED_PROXY_COUNT", default=0 if DEBUG else 2)
 ACCOUNT_EMAIL_SUBJECT_PREFIX = "" if APP_ENVIRONMENT == "prod" else f"[{PRODUCT_NAME} {APP_ENVIRONMENT.upper()}] "
 LOGIN_REDIRECT_URL = "/"
 

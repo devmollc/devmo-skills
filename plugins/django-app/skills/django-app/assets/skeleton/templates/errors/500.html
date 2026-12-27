@@ -1,9 +1,9 @@
-<!doctype html>
+{% load static %}<!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Something went wrong</title></head>
-<body style="font-family: system-ui, sans-serif; max-width: 40rem; margin: 4rem auto; padding: 0 1rem">
-  <h1>Something went wrong</h1>
-  <p>We've been notified and are looking into it.</p>
-  {% if sentry_event_id %}<p><small>Reference: {{ sentry_event_id }}</small></p>{% endif %}
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Something went wrong</title><link rel="stylesheet" href="{% static 'css/output.css' %}"></head>
+<body class="mx-auto max-w-xl px-4 py-14">
+  <h1 class="text-2xl">Something went wrong</h1>
+  <p class="mt-2">We've been notified and are looking into it.</p>
+  {% if sentry_event_id %}<p class="mt-5 text-sm">Reference: {{ sentry_event_id }}</p>{% endif %}
 </body>
 </html>

@@ -5,6 +5,7 @@ The subdomain is cosmetic (canonical URLs, branding) and never grants access:
 the RLS context comes from the authenticated user's own tenant.
 """
 
+from contextlib import nullcontext
 import logging
 
 from django.conf import settings
@@ -38,6 +39,15 @@ class TenantRLSMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
+        if request.path == "/ht/":  # must answer 503, not open a transaction, when the database is down
+            return self.get_response(request)
+        try:
+            return self._respond(request)
+        except OperationalError, InterfaceError:
+            logger.exception("database unavailable")
+            return HttpResponse("Service temporarily unavailable", status=503)
+
+    def _respond(self, request):
         user = getattr(request, "user", None)
         tenant = getattr(user, "tenant", None) if user and user.is_authenticated else None
         request.tenant = tenant
@@ -59,16 +69,16 @@ class TenantRLSMiddleware:
         if admin_request:
             enter_admin_request()
         try:
-            with transaction.atomic():
+            # The admin site writes on `admin`, which would otherwise save each step of a failed request.
+            on_admin = transaction.atomic(using="admin") if admin_request else nullcontext()
+            with transaction.atomic(), on_admin:
                 if tenant:
                     set_rls_tenant(tenant.slug)
                 response = self.get_response(request)
                 if response.status_code >= 500:
                     # Inner middleware already turned the exception into a response; don't commit.
-                    transaction.set_rollback(True)
-        except OperationalError, InterfaceError:
-            logger.exception("database unavailable")
-            return HttpResponse("Service temporarily unavailable", status=503)
+                    for alias in ("default", "admin") if admin_request else ("default",):
+                        transaction.set_rollback(True, using=alias)
         finally:
             # Thread-local: must be released or the next request on this thread inherits BYPASSRLS.
             if admin_request:

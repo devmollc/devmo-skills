@@ -15,7 +15,7 @@ Other targets (Fly, Render, ECS) keep everything below except the SSH steps.
 
 1. **builder**: `python:3.14-slim`, `COPY --from=ghcr.io/astral-sh/uv:<pinned> /uv /uvx /bin/`, `UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy`. `uv sync --frozen --no-dev --no-install-project` first (cached layer), then copy `src/` and sync again.
 2. **css**: download the pinned Tailwind Linux binary and build `output.css --minify`.
-3. **docs** (if /help/): `uvx zensical build`.
+3. **docs** (if /help/): `uvx zensical@<pinned> build`.
 4. **runtime**: slim, only runtime libs (`libpq5`, `curl` for the healthcheck, plus WeasyPrint/LibreOffice if needed, each commented with why). Copy `.venv`, source, built CSS and docs. `ARG APP_VERSION` → `ENV APP_VERSION`. `collectstatic` **at build time with dummy secrets scoped to that RUN line only**. Non-root `appuser`. `HEALTHCHECK CMD curl -fsS http://127.0.0.1:8000/ht/`. `CMD gunicorn --chdir /app/src --workers ${WEB_CONCURRENCY:-2} config.wsgi` (uvicorn `config.asgi` only with Channels).
 - The worker is the same image: `command: python manage.py procrastinate worker`.
 - `.dockerignore` excludes `.env*` (keep `.env.example`), keys, `.git`, `tests/`, `docs/`, `node_modules`, `staticfiles`, `help_site`.
@@ -32,24 +32,26 @@ Pin third-party actions by SHA with a version comment (`uses: appleboy/ssh-actio
 
 ## Deploy to test (`deploy-test.yml`) — automatic on push to `test`
 
-build → push `:test` and `:test-<full sha>` (with `build-args: APP_VERSION=test-<sha>`, `cache-from/to: type=gha`) → SSH: `docker login` with `GHCR_PAT`, `just update-<app>-test`, `docker exec <app>-test-app python manage.py migrate [--database=admin]`, `check --deploy`, then idempotent seed commands → **verify**: curl `/ht/` and fail the job (dumping `docker logs --tail 100`) if it isn't 200 → step summary.
+build → push `:test` and `:test-<full sha>` (with `build-args: APP_VERSION=test-<sha>`, `cache-from/to: type=gha`) → SSH, from a job of its own that has only `packages: read`: `docker login` with that job's `GITHUB_TOKEN` in a throwaway `DOCKER_CONFIG`, migrate from the new image (`docker compose run --rm worker …`), `just update-<app>-test`, `check --deploy`, then idempotent seed commands → **verify**: curl `/ht/` and fail the job (dumping `docker logs --tail 100`) if it isn't 200 → step summary.
 
 Refractions' deploy-prod comment is the reason for the verify step: collectstatic failed about 59 times and "every one of those was reported as a successful deploy".
 
 ## Deploy to prod (`deploy-prod.yml`) — manual, promote by digest
 
-`gh workflow run deploy-prod.yml --ref main -f version=vX.Y.Z`. Two jobs (gxpsign):
+`gh workflow run deploy-prod.yml --ref main -f version=vX.Y.Z`. Four jobs, each with only the permissions it needs, and only from `main`. The version typed into the form reaches scripts as `$VERSION`, never as `${{ inputs.version }}`, which would run whatever was typed:
 
 - **qualify** (changes nothing): validate the `vX.Y.Z` format; refuse if that tag already exists in the registry (versions are immutable); resolve the digest of `:test-$GITHUB_SHA` and fail if there isn't one ("push this commit to test first"); SSH to confirm the *test containers are running that digest*; write an evidence table to the job summary.
-- **deploy**: `docker buildx imagetools create -t :vX.Y.Z <image>@<digest>` (a retag, never a rebuild); pin `APP_VERSION=vX.Y.Z` in the prod `.env`; `just update-<app>-prod`; verify both containers run that tag *and* digest and that `printenv APP_VERSION` matches; migrate; `/ht/` check; **then** create and push the git tag, so a tag never names a release that didn't reach prod.
+- **promote**: `docker buildx imagetools create -t :vX.Y.Z <image>@<digest>` (a retag, never a rebuild).
+- **deploy**: pull, check the digest, migrate; pin `APP_VERSION=vX.Y.Z` in the prod `.env`; `just update-<app>-prod`; verify both containers run that tag *and* digest and that `printenv APP_VERSION` matches; `/ht/` check.
+- **tag**: only **then** create and push the git tag, so a tag never names a release that didn't reach prod.
 
 No `:latest` anywhere. Prod always runs a pinned, qualified version. Non-GxP apps can drop the SSH digest confirmation but keep the retag-not-rebuild.
 
-Required repo settings: variables `SERVER_HOST`, `SERVER_USER`; secrets `SERVER_SSH_KEY`, `GHCR_PAT`. The `production` environment records deploy history.
+Required repo settings: variables `TEST_SERVER_HOST`, `SERVER_HOST`, `SERVER_USER`; secrets `TEST_SERVER_SSH_KEY`, `SERVER_SSH_KEY`. No long-lived registry token. The `production` environment records deploy history.
 
 ## Migrations
 
-Deploy then migrate: the new container runs, then `migrate` executes in it. That's safe because migrations are additive. For destructive changes use expand → deploy → contract across two releases. With tenancy, always `--database=admin`, then `check --deploy` (asserts the app role can't bypass RLS).
+Migrate then deploy: `migrate` runs from the new image while the old version still serves, so new code never meets an old schema and a failed migration leaves the old version up. Each migration therefore has to work with the version before it. For destructive changes use expand → deploy → contract across two releases. With tenancy, always `--database=admin`, then `check --deploy` (asserts the app role can't bypass RLS).
 
 ## Health, logs, errors, metrics
 

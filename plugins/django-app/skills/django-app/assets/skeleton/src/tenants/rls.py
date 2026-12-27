@@ -2,31 +2,35 @@
 """RLS context: which tenant the current transaction may see.
 
 `rls.tenant_id` is set transaction-locally (set_config(..., true)), so it can
-never leak to the next request on a pooled connection.
+never leak to the next request on a pooled connection. The database is the only
+record of it: a copy in a thread-local outlives the request, and tenant_context()
+would then put the next request on that thread into the last one's tenant.
 """
 
 from contextlib import contextmanager
-import threading
 
 from django.db import connection
-
-_local = threading.local()
+from django.db.transaction import TransactionManagementError
+from psycopg.pq import TransactionStatus
 
 
 def get_current_tenant_id() -> str | None:
-    return getattr(_local, "tenant_id", None)
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT nullif(current_setting('rls.tenant_id', true), '')")
+        return cursor.fetchone()[0]
 
 
 def set_rls_tenant(tenant_id: str) -> None:
     """Pin the tenant for the current transaction. Must run inside transaction.atomic()."""
-    _local.tenant_id = tenant_id
+    if not connection.in_atomic_block:
+        # In autocommit the setting would vanish at once and every query would come back empty.
+        raise TransactionManagementError("the tenant must be set inside transaction.atomic()")
     with connection.cursor() as cursor:
         cursor.execute("SELECT set_config('rls.tenant_id', %s, true)", [tenant_id])
 
 
 def clear_rls_tenant() -> None:
     """Clear the tenant. Note: inside a transaction the setting becomes '' (not NULL); the policy matches nothing."""
-    _local.tenant_id = None
     with connection.cursor() as cursor:
         cursor.execute("SELECT set_config('rls.tenant_id', '', true)")
 
@@ -43,7 +47,11 @@ def tenant_context(tenant_id: str | None):
     try:
         yield
     finally:
-        set_rls_tenant(previous) if previous else clear_rls_tenant()
+        # After a database error the transaction refuses every statement, and rolling back
+        # discards the setting anyway. Raising here would hide the real error.
+        raw = connection.connection
+        if raw is not None and raw.info.transaction_status != TransactionStatus.INERROR:
+            set_rls_tenant(previous) if previous else clear_rls_tenant()
 
 
 def reset_rls_on_new_connection(sender, connection, **kwargs) -> None:

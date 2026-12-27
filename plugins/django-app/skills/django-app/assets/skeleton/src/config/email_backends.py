@@ -9,12 +9,13 @@ class ProcrastinateEmailBackend(BaseEmailBackend):
     """
 
     def send_messages(self, email_messages):
+        from accounts.models import QueuedEmail
         from config.tasks import send_email_task
 
         for message in email_messages:
             if getattr(message, "attachments", None):
                 raise ValueError("ProcrastinateEmailBackend cannot queue attachments")
-            send_email_task.defer(
+            queued = QueuedEmail.objects.create(
                 message={
                     "subject": message.subject,
                     "body": message.body,
@@ -27,4 +28,6 @@ class ProcrastinateEmailBackend(BaseEmailBackend):
                     "alternatives": [list(a) for a in getattr(message, "alternatives", [])],
                 }
             )
+            # Same connection as the request, so a rolled-back request sends nothing.
+            send_email_task.defer(email_id=str(queued.pk))
         return len(email_messages)

@@ -3,8 +3,11 @@
 
 from django.apps import apps
 from django.core.checks import run_checks
-from django.db import connections
+from django.db import connection, connections, transaction
+from django.db.utils import ProgrammingError
 import pytest
+
+from tenants.rls import get_current_tenant_id, set_rls_tenant, tenant_context
 
 # Tables with a tenant column that are read before any tenant context exists (login).
 RLS_EXEMPT_TABLES = {"accounts_user"}
@@ -37,4 +40,20 @@ def test_every_table_with_a_tenant_column_has_an_rls_policy():
 def test_app_role_cannot_bypass_rls():
     errors = [e for e in run_checks(databases=["default"], include_deployment_checks=True) if e.id == "tenants.E001"]
     assert not errors, errors
+
+
+@pytest.mark.django_db
+def test_the_next_request_on_a_thread_is_not_put_into_the_last_ones_tenant():
+    with transaction.atomic():
+        set_rls_tenant("first")
+        transaction.set_rollback(True)  # the end of a request: the database forgets, and so must we
+    with tenant_context("second"):
+        assert get_current_tenant_id() == "second"
+    assert get_current_tenant_id() is None
+
+
+@pytest.mark.django_db
+def test_an_error_inside_a_tenant_is_not_hidden_by_leaving_it():
+    with pytest.raises(ProgrammingError, match="no_such_table"), transaction.atomic(), tenant_context("first"):
+        connection.cursor().execute("SELECT 1 FROM no_such_table")
 # [/tenant]

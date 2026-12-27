@@ -35,7 +35,7 @@ def exit_migration(using=None, **kwargs):
 
 class RLSRouter:
     # Platform-wide tables, or tables read before a tenant context exists.
-    ADMIN_APPS = frozenset({"admin", "contenttypes", "sessions", "sites", "auth", "procrastinate"})
+    ADMIN_APPS = frozenset({"admin", "contenttypes", "sessions", "auth", "procrastinate"})
 
     def _target(self, model):
         if _MIGRATING or getattr(_ADMIN_REQUEST, "active", False):

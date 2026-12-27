@@ -56,6 +56,8 @@ tailwind-setup:
     mkdir -p bin
     curl -sSLf -o "$bin" "https://github.com/tailwindlabs/tailwindcss/releases/download/{{TAILWIND_VERSION}}/$asset"
     chmod +x "$bin"
+    # This release's macOS build has a broken signature, and macOS kills it on start. Sign it locally.
+    if [ "$(uname -s)" = Darwin ]; then codesign --force -s - "$bin"; fi
 
 # ----- Dev -----------------------------------------------------------------
 
@@ -91,10 +93,12 @@ runserver:
 
 # Stop dev processes (database keeps running; `just db-stop` for that)
 stop:
-    -@pkill -f "manage.py runserver" 2>/dev/null || true
-    -@pkill -f "manage.py procrastinate" 2>/dev/null || true
-    -@pkill -f "tailwindcss.*--watch" 2>/dev/null || true
-    -@pkill -f "stripe listen" 2>/dev/null || true
+    #!/usr/bin/env bash
+    # Only the ones started in this folder: every project's look the same by name.
+    for pid in $(pgrep -f "manage.py (runserver|procrastinate)|tailwindcss.*--watch|stripe listen"); do
+        [ "$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')" = "{{justfile_directory()}}" ] && kill "$pid"
+    done
+    true
 
 worker:
     {{MANAGE}} procrastinate worker
@@ -138,10 +142,10 @@ css: tailwind-setup
     bin/tailwindcss -i static/css/input.css -o static/css/output.css --minify
 
 help-build:
-    uvx zensical build
+    uvx zensical@0.1.8 build
 
 help-serve:
-    uvx zensical serve -a localhost:8021
+    uvx zensical@0.1.8 serve -a localhost:8021
 
 # ----- Quality -------------------------------------------------------------
 

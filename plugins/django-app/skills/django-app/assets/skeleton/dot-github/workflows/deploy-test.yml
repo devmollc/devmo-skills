@@ -1,7 +1,7 @@
-# Push to `test` → CI gate → build → GHCR (:test and :test-<sha>) → SSH deploy → migrate → verify.
+# Push to `test` → CI gate → build → GHCR (:test and :test-<sha>) → SSH → migrate → deploy → verify.
 # This is the only workflow that builds. Prod promotes the digest built here (deploy-prod.yml).
 #
-# Repo settings — variables: SERVER_HOST, SERVER_USER; secrets: SERVER_SSH_KEY, GHCR_PAT.
+# Repo settings — variables: TEST_SERVER_HOST, SERVER_USER; secret: TEST_SERVER_SSH_KEY.
 name: Deploy to Test
 
 on:
@@ -17,7 +17,7 @@ jobs:
   ci:
     uses: ./.github/workflows/ci.yml
 
-  build-and-deploy:
+  build:
     needs: ci
     runs-on: ubuntu-latest
     permissions:
@@ -49,24 +49,47 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Deploy, migrate, verify
+  # A job of its own, so that the token it sends to the server can read images but not push them.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      packages: read
+    steps:
+      - name: Migrate, deploy, verify
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
         with:
-          host: ${{ vars.SERVER_HOST }}
+          host: ${{ vars.TEST_SERVER_HOST }}
           username: ${{ vars.SERVER_USER }}
-          key: ${{ secrets.SERVER_SSH_KEY }}
+          key: ${{ secrets.TEST_SERVER_SSH_KEY }}
           script: |
             set -euo pipefail
             cd /home/devmo/apps
-            echo "${{ secrets.GHCR_PAT }}" | docker login ghcr.io -u ${{ github.repository_owner }} --password-stdin
+            # Pull with this job's short-lived token in a throwaway Docker config: no long-lived
+            # token, and the server's shared ~/.docker login (used by other stacks) is untouched.
+            export DOCKER_CONFIG=$(mktemp -d)
+            trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+            # Database first, from the new image, while the old version still serves: the new code never meets an
+            # old schema, and a failed migration stops here with the old version still up. So a migration must
+            # work with the code before it too. `worker`, not `app`: a second container with app's Traefik labels
+            # would be sent visitors. </dev/null: it must not read the rest of this script.
+            (
+              cd apps/${{ env.APP_NAME }}-test
+              docker compose pull app worker
+              # [tenant]
+              docker compose run --rm -T worker python manage.py migrate --database=admin </dev/null
+              # [/tenant]
+              # [!tenant]
+              docker compose run --rm -T worker python manage.py migrate </dev/null
+              # [/!tenant]
+            )
             just update-${{ env.APP_NAME }}-test
             APP=${{ env.APP_NAME }}-test-app
             # [tenant]
-            docker exec $APP python manage.py migrate --database=admin
             docker exec $APP python manage.py check --deploy --database default
             # [/tenant]
             # [!tenant]
-            docker exec $APP python manage.py migrate
             docker exec $APP python manage.py check --deploy
             # [/!tenant]
             # A deploy that doesn't answer /ht/ is a failed deploy, whatever the steps above said.

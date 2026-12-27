@@ -115,23 +115,25 @@ class Migration(migrations.Migration):
 ## Context (`tenants/rls.py`)
 
 ```python
-def set_rls_tenant(tenant_id: str) -> None:
-    with connection.cursor() as c:                     # must be inside transaction.atomic()
+def set_rls_tenant(tenant_id: str) -> None:            # raises outside transaction.atomic()
+    with connection.cursor() as c:
         c.execute("SELECT set_config('rls.tenant_id', %s, true)", [tenant_id])   # true = transaction-local
 
 @contextmanager
 def tenant_context(tenant_id):                         # workers, commands, tests; reentrant
-    old = get_current_tenant_id()
-    set_current_tenant_id(tenant_id); set_rls_tenant(tenant_id) if tenant_id else clear_rls_tenant()
+    old = get_current_tenant_id()                      # asks the database, never a thread-local
+    set_rls_tenant(tenant_id) if tenant_id else clear_rls_tenant()
     try: yield
-    finally:
-        set_current_tenant_id(old); set_rls_tenant(old) if old else clear_rls_tenant()
+    finally:                                           # skipped if the transaction is already broken
+        set_rls_tenant(old) if old else clear_rls_tenant()
 
 def reset_rls_on_new_connection(sender, connection, **kw):   # connection_created receiver
     if connection.vendor == "postgresql":
         with connection.cursor() as c:                  # *this* connection, not django.db.connection
             c.execute("SELECT set_config('rls.tenant_id', '', false)")
 ```
+
+**The database is the only record of the current tenant.** A thread-local copy outlives the request, so `tenant_context` on a reused thread would "restore" the previous visitor's tenant.
 
 Gotcha: inside a transaction, `RESET` leaves the setting as `''`, not NULL. Any policy with a "no context" bypass must treat `''` like NULL. Ours has no bypass, so `''` matches nothing. That's the point.
 

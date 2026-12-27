@@ -16,6 +16,11 @@
 | Check | Probe | Known offender |
 |---|---|---|
 | CI test gate before deploy | `.github/workflows/*` contain a pytest job that deploy `needs` | appsfolio, eqms, gxpsign, meetingsignals |
+| Mail contents in job arguments | `.defer(` in the email backend and mail tasks passes a body or a link | — |
+| Sign-in limits see the visitor | allauth without `ALLAUTH_TRUSTED_PROXY_COUNT`/`_CLIENT_IP_HEADER`; uvicorn `--forwarded-allow-ips '*'` behind Cloudflare trusts what the visitor typed | — |
+| Limit counters can be evicted | `DatabaseCache` without `MAX_ENTRIES` | — |
+| Typed version pasted into scripts | `${{ inputs.` inside `run:` or `script:`; prod deploy not limited to `main` | — |
+| Token on the server can push | the job that uses SSH has `packages: write` or sends a `GHCR_PAT` | — |
 | `DEBUG` parsed as bool | `grep -n "DEBUG *=" src/config/settings.py` → `env.bool` | appsfolio `config.get("DEBUG", False)` |
 | `STORAGES` not `STATICFILES_STORAGE` | grep both | meetingsignals |
 | Secrets fail closed | no real-looking defaults for `SECRET_KEY`, `SENTRY_DSN`, webhook secrets | gxpsign DSN default |
@@ -42,6 +47,7 @@
 | django-rls receivers | disabled via `DJANGO_RLS` settings (2.x) or disconnected (0.4.x) |
 | `post_migrate` auto-enable silently no-op | apps under a package prefix (`apps.folio`) never match, so policies must come from migrations |
 | Context from user, not host | middleware sets `rls.tenant_id` from `request.user.tenant` |
+| Tenant isn't remembered outside the database | a thread-local tenant that the middleware never clears |
 | `.using("admin")` justified | each use has a why-comment |
 | Legacy tenancy code removed | unused thread-local managers (appsfolio `apps/folio/tenant.py`) |
 
